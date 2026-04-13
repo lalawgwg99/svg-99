@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SVG Hand-drawn Studio</title>
+  <style>
+    :root {
+      --bg: #efe8dc;
+      --panel: rgba(255, 255, 255, 0.86);
+      --ink: #171615;
+      --muted: #5e574d;
+      --line: rgba(23, 22, 21, 0.14);
+      --accent: #1f5f6d;
+      --accent-soft: rgba(31, 95, 109, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 14% 20%, rgba(31, 95, 109, 0.14), transparent 26%),
+        radial-gradient(circle at 80% 12%, rgba(203, 95, 43, 0.11), transparent 24%),
+        var(--bg);
+      padding: 20px;
+      display: grid;
+      place-items: center;
+    }
+
+    .shell {
+      width: min(1260px, 100%);
+      display: grid;
+      grid-template-columns: 340px minmax(0, 1fr);
+      gap: 14px;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      padding: 14px;
+    }
+
+    .left {
+      display: grid;
+      gap: 12px;
+      align-content: start;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 26px;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+    }
+
+    p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 12px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    input[type="text"],
+    textarea,
+    select {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      padding: 9px 10px;
+    }
+
+    textarea { min-height: 120px; resize: vertical; }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .row.tight { gap: 6px; }
+
+    button {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      padding: 9px 11px;
+      cursor: pointer;
+    }
+
+    button.primary {
+      border-color: #171615;
+      background: #171615;
+      color: #fff;
+    }
+
+    button:hover { transform: translateY(-1px); }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .status {
+      padding: 9px 10px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(31, 95, 109, 0.22);
+      color: #1c505c;
+      font-size: 12px;
+      min-height: 38px;
+      display: grid;
+      align-items: center;
+    }
+
+    .stage-wrap {
+      display: grid;
+      gap: 10px;
+    }
+
+    .drop-zone {
+      border: 1px dashed rgba(23, 22, 21, 0.24);
+      padding: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.56);
+    }
+
+    .drop-zone.dragover {
+      border-color: var(--accent);
+      background: rgba(31, 95, 109, 0.08);
+      color: #1c505c;
+    }
+
+    .meta {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .meta .card {
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.72);
+      padding: 8px;
+    }
+
+    .meta strong {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 500;
+      margin-bottom: 2px;
+    }
+
+    .meta span {
+      font-size: 15px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #player-host .scribe-stage {
+      min-height: 480px;
+      display: grid;
+      place-items: center;
+      background: rgba(255, 255, 255, 0.5);
+      border: 1px solid var(--line);
+      margin-bottom: 12px;
+      padding: 12px;
+    }
+
+    #player-host .scribe-svg-host svg {
+      width: min(100%, 760px);
+      height: auto;
+    }
+
+    #player-host .scribe-controls {
+      display: grid;
+      gap: 12px;
+    }
+
+    #player-host .scribe-progress-row,
+    #player-host .scribe-speed-row {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #player-host .scribe-control-row {
+      display: grid;
+      grid-template-columns: auto minmax(220px, 1fr);
+      gap: 12px;
+      align-items: center;
+    }
+
+    #player-host .scribe-transport button {
+      border: 0;
+      background: #171615;
+      color: #fff;
+      padding: 9px 12px;
+    }
+
+    #player-host .scribe-status,
+    #player-host .scribe-time,
+    #player-host .scribe-mini-label,
+    #player-host .scribe-value {
+      font-size: 12px;
+      color: #4f4942;
+    }
+
+    #player-host input[type="range"] { width: 100%; }
+
+    @media (max-width: 980px) {
+      .shell { grid-template-columns: 1fr; }
+      #player-host .scribe-stage { min-height: 360px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="panel left">
+      <h1 id="title">SVG 手繪動畫工作台</h1>
+      <p id="desc">上傳或貼上 SVG 後，會自動偵測可動畫元素並播放。</p>
+
+      <div class="field">
+        <label id="lang-label" for="lang-select">介面語言</label>
+        <select id="lang-select">
+          <option value="zh-TW">繁體中文</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label id="file-label" for="file-input">上傳 SVG</label>
+        <input id="file-input" type="file" accept=".svg,image/svg+xml" />
+      </div>
+
+      <div class="field">
+        <label id="url-label" for="url-input">SVG URL</label>
+        <div class="row tight">
+          <input id="url-input" type="text" placeholder="https://example.com/demo.svg" />
+          <button id="load-url" type="button">Load URL</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label id="markup-label" for="markup-input">SVG Markup</label>
+        <textarea id="markup-input"></textarea>
+      </div>
+
+      <div class="row">
+        <button class="primary" id="load-markup" type="button">載入 SVG</button>
+        <button id="load-sample" type="button">範例</button>
+        <button id="download-svg" type="button">下載目前 SVG</button>
+      </div>
+
+      <div class="row">
+        <label><input id="loop-check" type="checkbox" /> <span id="loop-label">循環播放</span></label>
+        <label><input id="autoplay-check" type="checkbox" checked /> <span id="autoplay-label">載入後自動播放</span></label>
+      </div>
+
+      <div class="status" id="status">Ready</div>
+      <div class="hint" id="hint">提示：拖曳 .svg 檔到右側區塊也可載入。</div>
+    </section>
+
+    <section class="panel stage-wrap">
+      <div class="drop-zone" id="drop-zone">Drop SVG here</div>
+      <section id="player-host"></section>
+      <div class="meta">
+        <div class="card"><strong id="meta-stroke-label">筆畫</strong><span id="meta-strokes">0</span></div>
+        <div class="card"><strong id="meta-fill-label">填色</strong><span id="meta-fills">0</span></div>
+        <div class="card"><strong id="meta-duration-label">時長</strong><span id="meta-duration">0.00s</span></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../../skills/svg-hand-drawn-preview/assets/player.js"></script>
+  <script>
+    const COPY = {
+      "zh-TW": {
+        htmlLang: "zh-Hant",
+        title: "SVG 手繪動畫工作台",
+        desc: "上傳或貼上 SVG 後，會自動偵測可動畫元素並播放。",
+        langLabel: "介面語言",
+        fileLabel: "上傳 SVG",
+        urlLabel: "SVG 網址",
+        markupLabel: "SVG 原始碼",
+        loadUrl: "載入 URL",
+        loadMarkup: "載入 SVG",
+        loadSample: "範例",
+        downloadSvg: "下載目前 SVG",
+        loop: "循環播放",
+        autoplay: "載入後自動播放",
+        hint: "提示：拖曳 .svg 檔到右側區塊也可載入。",
+        drop: "拖曳 SVG 檔到這裡",
+        strokeLabel: "筆畫",
+        fillLabel: "填色",
+        durationLabel: "時長",
+        statusReady: "就緒",
+        statusLoaded: "SVG 載入成功。",
+        statusLoadFail: "載入失敗：",
+        statusFetching: "正在抓取 SVG...",
+        statusDownloading: "準備下載目前 SVG...",
+      },
+      en: {
+        htmlLang: "en",
+        title: "SVG Hand-drawn Studio",
+        desc: "Upload or paste SVG markup. Animatable targets are auto-detected.",
+        langLabel: "UI Language",
+        fileLabel: "Upload SVG",
+        urlLabel: "SVG URL",
+        markupLabel: "SVG Markup",
+        loadUrl: "Load URL",
+        loadMarkup: "Load SVG",
+        loadSample: "Sample",
+        downloadSvg: "Download Current SVG",
+        loop: "Loop Playback",
+        autoplay: "Autoplay On Load",
+        hint: "Tip: You can also drag and drop a .svg file into the right area.",
+        drop: "Drop SVG file here",
+        strokeLabel: "Strokes",
+        fillLabel: "Fills",
+        durationLabel: "Duration",
+        statusReady: "Ready",
+        statusLoaded: "SVG loaded.",
+        statusLoadFail: "Load failed: ",
+        statusFetching: "Fetching SVG...",
+        statusDownloading: "Preparing SVG download...",
+      }
+    };
+
+    const SAMPLE_SVG = `<svg viewBox="0 0 760 760" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="sample">
+      <path d="M210 536 L380 204 L550 536 Z" fill="#f0b24a" stroke="#171615" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M300 536 V424 H460 V536" fill="none" stroke="#171615" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
+      <rect x="334" y="466" width="92" height="70" fill="#cb5f2b" />
+    </svg>`;
+
+    const state = {
+      locale: "zh-TW",
+      lastMarkup: SAMPLE_SVG,
+    };
+
+    const el = {
+      title: document.getElementById("title"),
+      desc: document.getElementById("desc"),
+      langLabel: document.getElementById("lang-label"),
+      fileLabel: document.getElementById("file-label"),
+      urlLabel: document.getElementById("url-label"),
+      markupLabel: document.getElementById("markup-label"),
+      langSelect: document.getElementById("lang-select"),
+      fileInput: document.getElementById("file-input"),
+      urlInput: document.getElementById("url-input"),
+      loadUrlBtn: document.getElementById("load-url"),
+      loadMarkupBtn: document.getElementById("load-markup"),
+      loadSampleBtn: document.getElementById("load-sample"),
+      downloadBtn: document.getElementById("download-svg"),
+      loopCheck: document.getElementById("loop-check"),
+      autoplayCheck: document.getElementById("autoplay-check"),
+      loopLabel: document.getElementById("loop-label"),
+      autoplayLabel: document.getElementById("autoplay-label"),
+      hint: document.getElementById("hint"),
+      dropZone: document.getElementById("drop-zone"),
+      status: document.getElementById("status"),
+      markupInput: document.getElementById("markup-input"),
+      metaStrokeLabel: document.getElementById("meta-stroke-label"),
+      metaFillLabel: document.getElementById("meta-fill-label"),
+      metaDurationLabel: document.getElementById("meta-duration-label"),
+      metaStrokes: document.getElementById("meta-strokes"),
+      metaFills: document.getElementById("meta-fills"),
+      metaDuration: document.getElementById("meta-duration"),
+    };
+
+    const player = createSvgHanddrawPlayer("#player-host", {
+      svgMarkup: SAMPLE_SVG,
+      locale: state.locale,
+      autoplay: true,
+      loop: false,
+      autoDetect: true,
+      speed: 1,
+    });
+
+    function t(key) {
+      return COPY[state.locale][key] || COPY.en[key] || key;
+    }
+
+    function setStatus(text) {
+      el.status.textContent = text;
+    }
+
+    function updateMeta() {
+      const meta = player.getMeta();
+      el.metaStrokes.textContent = String(meta.strokes);
+      el.metaFills.textContent = String(meta.fills);
+      el.metaDuration.textContent = `${(meta.durationMs / 1000).toFixed(2)}s`;
+    }
+
+    function applyLocale(locale) {
+      state.locale = COPY[locale] ? locale : "en";
+      const c = COPY[state.locale];
+      document.documentElement.lang = c.htmlLang;
+      el.title.textContent = c.title;
+      el.desc.textContent = c.desc;
+      el.langLabel.textContent = c.langLabel;
+      el.fileLabel.textContent = c.fileLabel;
+      el.urlLabel.textContent = c.urlLabel;
+      el.markupLabel.textContent = c.markupLabel;
+      el.loadUrlBtn.textContent = c.loadUrl;
+      el.loadMarkupBtn.textContent = c.loadMarkup;
+      el.loadSampleBtn.textContent = c.loadSample;
+      el.downloadBtn.textContent = c.downloadSvg;
+      el.loopLabel.textContent = c.loop;
+      el.autoplayLabel.textContent = c.autoplay;
+      el.hint.textContent = c.hint;
+      el.dropZone.textContent = c.drop;
+      el.metaStrokeLabel.textContent = c.strokeLabel;
+      el.metaFillLabel.textContent = c.fillLabel;
+      el.metaDurationLabel.textContent = c.durationLabel;
+      player.setLocale(state.locale);
+    }
+
+    function loadMarkup(markup) {
+      try {
+        state.lastMarkup = markup;
+        el.markupInput.value = markup;
+        player.setLoop(el.loopCheck.checked);
+        player.load(markup, { autoplay: el.autoplayCheck.checked });
+        updateMeta();
+        setStatus(t("statusLoaded"));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        setStatus(t("statusLoadFail") + message);
+      }
+    }
+
+    async function loadFromUrl() {
+      const url = el.urlInput.value.trim();
+      if (!url) return;
+      setStatus(t("statusFetching"));
+      try {
+        const response = await fetch(url);
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        const markup = await response.text();
+        loadMarkup(markup);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        setStatus(t("statusLoadFail") + message);
+      }
+    }
+
+    function downloadCurrentSvg() {
+      setStatus(t("statusDownloading"));
+      const blob = new Blob([state.lastMarkup], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "handdraw-export.svg";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setStatus(t("statusLoaded"));
+    }
+
+    el.langSelect.addEventListener("change", (event) => {
+      applyLocale(event.target.value);
+    });
+
+    el.loopCheck.addEventListener("change", () => {
+      player.setLoop(el.loopCheck.checked);
+    });
+
+    el.loadMarkupBtn.addEventListener("click", () => {
+      loadMarkup(el.markupInput.value);
+    });
+
+    el.loadSampleBtn.addEventListener("click", () => {
+      loadMarkup(SAMPLE_SVG);
+    });
+
+    el.downloadBtn.addEventListener("click", () => {
+      downloadCurrentSvg();
+    });
+
+    el.loadUrlBtn.addEventListener("click", () => {
+      loadFromUrl();
+    });
+
+    el.fileInput.addEventListener("change", async (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const markup = await file.text();
+      loadMarkup(markup);
+    });
+
+    ["dragenter", "dragover"].forEach((eventName) => {
+      el.dropZone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        el.dropZone.classList.add("dragover");
+      });
+    });
+
+    ["dragleave", "drop"].forEach((eventName) => {
+      el.dropZone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        el.dropZone.classList.remove("dragover");
+      });
+    });
+
+    el.dropZone.addEventListener("drop", async (event) => {
+      const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+      if (!file) return;
+      const markup = await file.text();
+      loadMarkup(markup);
+    });
+
+    applyLocale(state.locale);
+    el.markupInput.value = SAMPLE_SVG;
+    updateMeta();
+    setStatus(t("statusReady"));
+  </script>
+</body>
+</html>
