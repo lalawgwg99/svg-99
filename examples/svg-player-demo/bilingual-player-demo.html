@@ -247,8 +247,8 @@
       </div>
 
       <div class="field">
-        <label id="file-label" for="file-input">上傳 SVG</label>
-        <input id="file-input" type="file" accept=".svg,image/svg+xml" />
+        <label id="file-label" for="file-input">上傳 SVG / JPG / PNG</label>
+        <input id="file-input" type="file" accept=".svg,image/svg+xml,image/png,image/jpeg,image/webp,image/bmp" />
       </div>
 
       <div class="field">
@@ -276,11 +276,11 @@
       </div>
 
       <div class="status" id="status">Ready</div>
-      <div class="hint" id="hint">提示：拖曳 .svg 檔到右側區塊也可載入。</div>
+      <div class="hint" id="hint">提示：拖曳 .svg / .jpg / .png 檔到右側區塊也可載入。</div>
     </section>
 
     <section class="panel stage-wrap">
-      <div class="drop-zone" id="drop-zone">Drop SVG here</div>
+      <div class="drop-zone" id="drop-zone">Drop SVG/JPG/PNG here</div>
       <section id="player-host"></section>
       <div class="meta">
         <div class="card"><strong id="meta-stroke-label">筆畫</strong><span id="meta-strokes">0</span></div>
@@ -290,6 +290,7 @@
     </section>
   </main>
 
+  <script src="https://cdn.jsdelivr.net/npm/imagetracerjs@1.2.6/imagetracer_v1.2.6.min.js"></script>
   <script src="../../skills/svg-hand-drawn-preview/assets/player.js"></script>
   <script>
     const COPY = {
@@ -298,8 +299,8 @@
         title: "SVG 手繪動畫工作台",
         desc: "上傳或貼上 SVG 後，會自動偵測可動畫元素並播放。",
         langLabel: "介面語言",
-        fileLabel: "上傳 SVG",
-        urlLabel: "SVG 網址",
+        fileLabel: "上傳 SVG / JPG / PNG",
+        urlLabel: "SVG 或圖片網址",
         markupLabel: "SVG 原始碼",
         loadUrl: "載入 URL",
         loadMarkup: "載入 SVG",
@@ -307,8 +308,8 @@
         downloadSvg: "下載目前 SVG",
         loop: "循環播放",
         autoplay: "載入後自動播放",
-        hint: "提示：拖曳 .svg 檔到右側區塊也可載入。",
-        drop: "拖曳 SVG 檔到這裡",
+        hint: "提示：拖曳 .svg / .jpg / .png 檔到右側區塊也可載入。",
+        drop: "拖曳 SVG 或圖片檔到這裡",
         strokeLabel: "筆畫",
         fillLabel: "填色",
         durationLabel: "時長",
@@ -317,14 +318,17 @@
         statusLoadFail: "載入失敗：",
         statusFetching: "正在抓取 SVG...",
         statusDownloading: "準備下載目前 SVG...",
+        statusConverting: "正在把圖片轉成 SVG...",
+        statusUnsupported: "不支援的檔案格式，請使用 SVG/JPG/PNG/WebP/BMP。",
+        statusNeedTracer: "圖片轉 SVG 模組載入失敗，請重整頁面再試。",
       },
       en: {
         htmlLang: "en",
         title: "SVG Hand-drawn Studio",
         desc: "Upload or paste SVG markup. Animatable targets are auto-detected.",
         langLabel: "UI Language",
-        fileLabel: "Upload SVG",
-        urlLabel: "SVG URL",
+        fileLabel: "Upload SVG / JPG / PNG",
+        urlLabel: "SVG or Image URL",
         markupLabel: "SVG Markup",
         loadUrl: "Load URL",
         loadMarkup: "Load SVG",
@@ -332,8 +336,8 @@
         downloadSvg: "Download Current SVG",
         loop: "Loop Playback",
         autoplay: "Autoplay On Load",
-        hint: "Tip: You can also drag and drop a .svg file into the right area.",
-        drop: "Drop SVG file here",
+        hint: "Tip: You can also drag and drop .svg / .jpg / .png into the right area.",
+        drop: "Drop SVG or image file here",
         strokeLabel: "Strokes",
         fillLabel: "Fills",
         durationLabel: "Duration",
@@ -342,6 +346,9 @@
         statusLoadFail: "Load failed: ",
         statusFetching: "Fetching SVG...",
         statusDownloading: "Preparing SVG download...",
+        statusConverting: "Converting image to SVG...",
+        statusUnsupported: "Unsupported file type. Use SVG/JPG/PNG/WebP/BMP.",
+        statusNeedTracer: "Image-to-SVG module failed to load. Refresh and try again.",
       }
     };
 
@@ -403,6 +410,61 @@
       el.status.textContent = text;
     }
 
+    function isSvgFile(file) {
+      if (!file) return false;
+      const lower = String(file.name || "").toLowerCase();
+      return file.type === "image/svg+xml" || lower.endsWith(".svg");
+    }
+
+    function isRasterFile(file) {
+      if (!file) return false;
+      return /^image\/(png|jpe?g|webp|bmp)$/i.test(file.type);
+    }
+
+    async function rasterBlobToSvg(blob) {
+      if (!window.ImageTracer || typeof window.ImageTracer.imagedataToSVG !== "function") {
+        throw new Error(t("statusNeedTracer"));
+      }
+
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(blob);
+        const image = new Image();
+        image.onload = () => {
+          try {
+            const maxSide = 1200;
+            const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+            const width = Math.max(1, Math.round(image.width * scale));
+            const height = Math.max(1, Math.round(image.height * scale));
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) throw new Error("Canvas unavailable");
+            ctx.drawImage(image, 0, 0, width, height);
+            const imageData = ctx.getImageData(0, 0, width, height);
+            const svg = window.ImageTracer.imagedataToSVG(imageData, {
+              ltres: 1,
+              qtres: 1,
+              pathomit: 8,
+              numberofcolors: 18,
+              strokewidth: 1,
+              linefilter: true,
+            });
+            resolve(svg);
+          } catch (error) {
+            reject(error);
+          } finally {
+            URL.revokeObjectURL(url);
+          }
+        };
+        image.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error("Image decode failed"));
+        };
+        image.src = url;
+      });
+    }
+
     function updateMeta() {
       const meta = player.getMeta();
       el.metaStrokes.textContent = String(meta.strokes);
@@ -457,8 +519,25 @@
         if (!response.ok) {
           throw new Error(`HTTP ${response.status}`);
         }
-        const markup = await response.text();
-        loadMarkup(markup);
+        const contentType = String(response.headers.get("content-type") || "").toLowerCase();
+        const isSvg = contentType.includes("image/svg+xml") || /\.svg([?#].*)?$/i.test(url);
+        const isRaster = /^image\/(png|jpe?g|webp|bmp)/i.test(contentType) || /\.(png|jpe?g|webp|bmp)([?#].*)?$/i.test(url);
+
+        if (isSvg) {
+          const markup = await response.text();
+          loadMarkup(markup);
+          return;
+        }
+
+        if (isRaster) {
+          setStatus(t("statusConverting"));
+          const blob = await response.blob();
+          const markup = await rasterBlobToSvg(blob);
+          loadMarkup(markup);
+          return;
+        }
+
+        throw new Error(t("statusUnsupported"));
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         setStatus(t("statusLoadFail") + message);
@@ -506,8 +585,25 @@
     el.fileInput.addEventListener("change", async (event) => {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
-      const markup = await file.text();
-      loadMarkup(markup);
+      try {
+        if (isSvgFile(file)) {
+          const markup = await file.text();
+          loadMarkup(markup);
+          return;
+        }
+
+        if (isRasterFile(file)) {
+          setStatus(t("statusConverting"));
+          const markup = await rasterBlobToSvg(file);
+          loadMarkup(markup);
+          return;
+        }
+
+        throw new Error(t("statusUnsupported"));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        setStatus(t("statusLoadFail") + message);
+      }
     });
 
     ["dragenter", "dragover"].forEach((eventName) => {
@@ -527,8 +623,23 @@
     el.dropZone.addEventListener("drop", async (event) => {
       const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
       if (!file) return;
-      const markup = await file.text();
-      loadMarkup(markup);
+      try {
+        if (isSvgFile(file)) {
+          const markup = await file.text();
+          loadMarkup(markup);
+          return;
+        }
+        if (isRasterFile(file)) {
+          setStatus(t("statusConverting"));
+          const markup = await rasterBlobToSvg(file);
+          loadMarkup(markup);
+          return;
+        }
+        throw new Error(t("statusUnsupported"));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        setStatus(t("statusLoadFail") + message);
+      }
     });
 
     applyLocale(state.locale);
